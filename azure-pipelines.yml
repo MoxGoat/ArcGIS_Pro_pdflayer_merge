@@ -1,0 +1,43 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  name: "ArcGISPro"  # Self-hosted agent pool with ArcGIS Pro + arcpy
+
+variables:
+  serviceName: "MergePDFLayers"
+  serverFolder: "PDFServices"
+  serverUrl: "https://your-server/arcgis"  # Update to your ArcGIS Server URL
+
+steps:
+  - checkout: self
+
+  - task: PowerShell@2
+    displayName: "Install pikepdf in arcpy environment"
+    inputs:
+      targetType: inline
+      script: |
+        $proEnv = "C:\Program Files\ArcGIS\Pro\bin\Python\envs\arcgispro-py3"
+        & "$proEnv\python.exe" -m pip install pikepdf --quiet
+
+  - task: PowerShell@2
+    displayName: "Build .sd file"
+    inputs:
+      targetType: inline
+      script: |
+        $proEnv = "C:\Program Files\ArcGIS\Pro\bin\Python\envs\arcgispro-py3"
+        & "$proEnv\python.exe" "$(Build.SourcesDirectory)\build_sd.py" `
+          --toolbox "$(Build.SourcesDirectory)\MergePDFLayers.atbx" `
+          --server-url "$(serverUrl)" `
+          --service-name "$(serviceName)" `
+          --folder "$(serverFolder)" `
+          --output "$(Build.ArtifactStagingDirectory)\$(serviceName).sd"
+
+  - task: PublishBuildArtifacts@1
+    displayName: "Publish .sd artifact"
+    inputs:
+      PathtoPublish: "$(Build.ArtifactStagingDirectory)"
+      ArtifactName: "$(serviceName)"
+      publishLocation: "Container"
